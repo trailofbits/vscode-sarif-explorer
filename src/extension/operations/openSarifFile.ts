@@ -7,6 +7,26 @@ type FilePathAndContents = {
     fileContents: string;
 };
 
+export function resolveSarifFilePaths(sarifPath: string, baseFolder?: string): { sarifPath: string; baseFolder: string | undefined } {
+    const absoluteReport = path.isAbsolute(sarifPath);
+    if (absoluteReport && (!baseFolder || path.isAbsolute(baseFolder))) {
+        return { sarifPath, baseFolder };
+    }
+
+    const roots = vscode.workspace.workspaceFolders?.filter((folder) => folder.uri.scheme === "file") ?? [];
+    const root = absoluteReport
+        ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(sarifPath))
+        : (roots.find((folder) => fs.statSync(path.resolve(folder.uri.fsPath, sarifPath), { throwIfNoEntry: false })?.isFile()) ?? roots[0]);
+    if (!root || root.uri.scheme !== "file") {
+        return { sarifPath, baseFolder };
+    }
+
+    return {
+        sarifPath: absoluteReport ? sarifPath : path.resolve(root.uri.fsPath, sarifPath),
+        baseFolder: baseFolder && !path.isAbsolute(baseFolder) ? path.resolve(root.uri.fsPath, baseFolder) : baseFolder,
+    };
+}
+
 // Opens a SARIF file and return its contents
 export function openSarifFile(sarifFilePath: string): FilePathAndContents {
     // Validate that the file is a SARIF file
@@ -25,25 +45,6 @@ export function openSarifFile(sarifFilePath: string): FilePathAndContents {
         filePath: sarifFilePath,
         fileContents: sarifFileContents,
     };
-}
-
-// Resolves a path given to the `sarif-explorer.openSarifFile` command. A relative path is resolved
-// against the workspace folders: the first one in which it exists, or the first one if it exists in
-// none. This lets a task, keybinding or another extension name a file in the workspace without
-// knowing where the workspace is (VSCode does not substitute variables in command arguments).
-// An absolute path, or any path when there is no workspace folder, is returned as it is.
-export function resolveWorkspacePath(filePath: string, workspaceFolders: readonly string[]): string {
-    if (path.isAbsolute(filePath) || workspaceFolders.length === 0) {
-        return filePath;
-    }
-
-    for (const workspaceFolder of workspaceFolders) {
-        const candidatePath = path.join(workspaceFolder, filePath);
-        if (fs.existsSync(candidatePath)) {
-            return candidatePath;
-        }
-    }
-    return path.join(workspaceFolders[0], filePath);
 }
 
 export async function openSarifFileDialog(): Promise<string[]> {
