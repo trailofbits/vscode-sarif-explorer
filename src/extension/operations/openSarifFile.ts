@@ -1,10 +1,31 @@
 import * as vscode from "vscode";
 import * as fs from "fs";
+import * as path from "path";
 
 type FilePathAndContents = {
     filePath: string;
     fileContents: string;
 };
+
+export function resolveSarifFilePaths(sarifPath: string, baseFolder?: string): { sarifPath: string; baseFolder: string | undefined } {
+    const absoluteReport = path.isAbsolute(sarifPath);
+    if (absoluteReport && (!baseFolder || path.isAbsolute(baseFolder))) {
+        return { sarifPath, baseFolder };
+    }
+
+    const roots = vscode.workspace.workspaceFolders?.filter((folder) => folder.uri.scheme === "file") ?? [];
+    const root = absoluteReport
+        ? vscode.workspace.getWorkspaceFolder(vscode.Uri.file(sarifPath))
+        : (roots.find((folder) => fs.statSync(path.resolve(folder.uri.fsPath, sarifPath), { throwIfNoEntry: false })?.isFile()) ?? roots[0]);
+    if (!root || root.uri.scheme !== "file") {
+        return { sarifPath, baseFolder };
+    }
+
+    return {
+        sarifPath: absoluteReport ? sarifPath : path.resolve(root.uri.fsPath, sarifPath),
+        baseFolder: baseFolder && !path.isAbsolute(baseFolder) ? path.resolve(root.uri.fsPath, baseFolder) : baseFolder,
+    };
+}
 
 // Opens a SARIF file and return its contents
 export function openSarifFile(sarifFilePath: string): FilePathAndContents {

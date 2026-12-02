@@ -1,5 +1,6 @@
 import * as vscode from "vscode";
 import { SarifExplorerWebview } from "./sarifExplorerWebview";
+import { resolveSarifFilePaths } from "./operations/openSarifFile";
 
 // This method is called when your extension is activated
 export function activate(context: vscode.ExtensionContext): void {
@@ -12,9 +13,10 @@ export function activate(context: vscode.ExtensionContext): void {
     );
 
     context.subscriptions.push(
-        vscode.commands.registerCommand("sarif-explorer.openSarifFile", (sarifPath: string, baseFolder: string): void => {
+        vscode.commands.registerCommand("sarif-explorer.openSarifFile", (sarifPath?: string, baseFolder?: string): void => {
             if (sarifPath) {
-                sarifExplorer.addSarifToToOpenList(sarifPath, baseFolder);
+                const report = resolveSarifFilePaths(sarifPath, baseFolder);
+                sarifExplorer.addSarifToToOpenList(report.sarifPath, report.baseFolder);
                 void sarifExplorer.show();
             } else {
                 void sarifExplorer.show();
