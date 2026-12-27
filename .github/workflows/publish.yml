@@ -18,12 +18,16 @@ jobs:
             - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
               with:
                   node-version-file: .nvmrc
+                  package-manager-cache: false
 
             - name: Install dependencies
-              run: npm install
+              run: npm ci
 
             - name: Build the vsix
               run: npx vsce package -o sarif-explorer.vsix
+
+            - name: Verify third-party notices in the VSIX
+              run: unzip -p sarif-explorer.vsix extension/THIRD-PARTY-NOTICES.txt | cmp THIRD-PARTY-NOTICES.txt -
 
             - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
               with:
